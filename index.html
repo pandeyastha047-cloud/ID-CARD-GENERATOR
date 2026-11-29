@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ID Card Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef1f5;
+    --panel: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --line: #d1d5db;
+    --accent: #6d28d9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161b;
+      --panel: #1c222a;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --line: #374151;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Poppins", "Segoe UI", system-ui, sans-serif;
+  }
+  .wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 16px;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  label:first-of-type { margin-top: 0; }
+  input[type=text], input[type=date], textarea {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  input[type=color] { width: 100%; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: transparent; padding: 2px; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 1px;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .preview { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+  canvas {
+    width: 100%;
+    max-width: 856px;
+    height: auto;
+    border-radius: 18px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+  }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 18px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="panel">
+    <h1>ID card details</h1>
+
+    <label for="org">College name</label>
+    <input type="text" id="org" value="Gomti Institute of Technology">
+
+    <label for="name">Full name</label>
+    <input type="text" id="name" value="Aarav Sharma">
+
+    <label for="role">Branch / course</label>
+    <input type="text" id="role" value="B.Tech - Computer Science">
+
+    <div class="row">
+      <div>
+        <label for="idno">ID number</label>
+        <input type="text" id="idno" value="GIT2026045">
+      </div>
+      <div>
+        <label for="blood">Blood group</label>
+        <input type="text" id="blood" value="B+">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="dob">Date of birth</label>
+        <input type="date" id="dob" value="2005-08-14">
+      </div>
+      <div>
+        <label for="valid">Valid till</label>
+        <input type="text" id="valid" value="Jun 2029">
+      </div>
+    </div>
+
+    <label for="phone">Phone</label>
+    <input type="text" id="phone" value="98765 43210">
+
+    <label for="address">Address</label>
+    <textarea id="address">12 Gomti Nagar, Lucknow, Uttar Pradesh</textarea>
+
+    <label for="photo">Photo</label>
+    <input type="file" id="photo" accept="image/*">
+
+    <label for="color">Main colour</label>
+    <input type="color" id="color" value="#6d28d9">
+
+    <label for="color2">Second colour</label>
+    <input type="color" id="color2" value="#ec4899">
+  </section>
+
+  <section class="preview">
+    <canvas id="card" width="856" height="580" aria-label="ID card preview"></canvas>
+    <div class="actions">
+      <button id="download">Download PNG</button>
+      <button id="print" class="secondary">Print</button>
+    </div>
+  </section>
+</div>
+
+<script>
+  const canvas = document.getElementById("card");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  const $ = (id) => document.getElementById(id);
+  const FONT = '"Poppins", "Segoe UI", Arial, sans-serif';
+
+  let photoImg = null;
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function formatDate(v) {
+    if (!v) return "";
+    const d = new Date(v + "T00:00:00");
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  }
+
+  function wrapText(text, x, y, maxWidth, lineHeight, maxLines) {
+    const words = text.split(/\s+/);
+    let line = "", lines = [];
+    for (const w of words) {
+      const test = line ? line + " " + w : w;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    lines.slice(0, maxLines).forEach((l, i) => ctx.fillText(l, x, y + i * lineHeight));
+  }
+
+  function fitSize(text, maxW, size, weight) {
+    let s = size;
+    ctx.font = `${weight} ${s}px ${FONT}`;
+    while (ctx.measureText(text).width > maxW && s > 14) {
+      s -= 1;
+      ctx.font = `${weight} ${s}px ${FONT}`;
+    }
+    return s;
+  }
+
+  function fitText(text, x, y, maxW, size, weight) {
+    const s = fitSize(text, maxW, size, weight);
+    ctx.font = `${weight} ${s}px ${FONT}`;
+    ctx.fillText(text, x, y);
+  }
+
+  function gradient(x0, y0, x1, y1, c1, c2) {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, c1);
+    g.addColorStop(1, c2);
+    return g;
+  }
+
+  // coloured detail box: tinted background + solid bar on the left
+  function field(label, value, cx, y, w, color) {
+    const h = 64, top = y - 24;
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = color;
+    roundRect(cx, top, w, h, 12);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = color;
+    roundRect(cx, top + 10, 5, h - 20, 3);
+    ctx.fill();
+
+    const tx = cx + 20;
+    ctx.fillStyle = color;
+    ctx.font = `600 16px ${FONT}`;
+    ctx.fillText(label, tx, y);
+    ctx.fillStyle = "#1f2937";
+    fitText(value || "-", tx, y + 30, w - 34, 25, 600);
+  }
+
+  function drawBarcode(text, x, y, h, color) {
+    ctx.fillStyle = color;
+    let cx = x;
+    for (const ch of text || "0") {
+      const code = ch.charCodeAt(0);
+      for (let bit = 0; bit < 7; bit++) {
+        if (code & (1 << bit)) { ctx.fillRect(cx, y, 3, h); cx += 5; }
+        else { cx += 2; }
+      }
+      if (cx > x + 330) break;
+    }
+  }
+
+  function draw() {
+    const c1 = $("color").value;
+    const c2 = $("color2").value;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.textBaseline = "alphabetic";
+
+    ctx.save();
+    roundRect(0, 0, W, H, 28);
+    ctx.clip();
+
+    // soft tinted background
+    ctx.fillStyle = gradient(0, 0, W, H, "#fffaf0", "#f3f0ff");
+    ctx.fillRect(0, 0, W, H);
+
+    // header with gradient and decorative circles
+    ctx.fillStyle = gradient(0, 0, W, 110, c1, c2);
+    ctx.fillRect(0, 0, W, 110);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, 110);
+    ctx.clip();
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(W - 50, 10, 90, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(W - 190, 120, 60, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "#ffffff";
+    fitText($("org").value || "College name", 40, 66, W - 80, 36, 700);
+    ctx.font = `500 19px ${FONT}`;
+    ctx.globalAlpha = 0.9;
+    ctx.fillText("Student identity card", 40, 95);
+    ctx.globalAlpha = 1;
+
+    // photo with gradient ring
+    const px = 40, py = 145, pw = 210, ph = 300;
+    ctx.fillStyle = gradient(0, py, 0, py + ph, c1, c2);
+    roundRect(px - 6, py - 6, pw + 12, ph + 12, 18);
+    ctx.fill();
+    ctx.save();
+    roundRect(px, py, pw, ph, 14);
+    ctx.clip();
+    if (photoImg) {
+      const s = Math.max(pw / photoImg.width, ph / photoImg.height);
+      const dw = photoImg.width * s, dh = photoImg.height * s;
+      ctx.drawImage(photoImg, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+    } else {
+      ctx.fillStyle = "#ede9fe";
+      ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = c1;
+      ctx.font = `500 20px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.fillText("Add photo", px + pw / 2, py + ph / 2 + 7);
+      ctx.textAlign = "left";
+    }
+    ctx.restore();
+
+    // name and branch pill
+    const rx = 285, maxRight = W - rx - 40;
+    ctx.fillStyle = c1;
+    fitText($("name").value || "Full name", rx, 192, maxRight, 42, 700);
+
+    const branch = $("role").value || "Branch";
+    const bs = fitSize(branch, maxRight - 36, 23, 600);
+    ctx.font = `600 ${bs}px ${FONT}`;
+    const bw = ctx.measureText(branch).width + 36;
+    ctx.fillStyle = gradient(rx, 0, rx + bw, 0, c2, c1);
+    roundRect(rx, 207, bw, 40, 20);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(branch, rx + 18, 234);
+
+    // detail boxes, each with its own colour
+    field("ID number", $("idno").value, 273, 292, 237, "#0ea5a4");
+    field("Date of birth", formatDate($("dob").value), 520, 292, 296, "#f97316");
+    field("Blood group", $("blood").value, 273, 366, 237, "#e11d48");
+    field("Phone", $("phone").value, 520, 366, 296, "#16a34a");
+
+    ctx.fillStyle = c2;
+    ctx.font = `600 16px ${FONT}`;
+    ctx.fillText("Address", rx, 436);
+    ctx.fillStyle = "#1f2937";
+    ctx.font = `500 21px ${FONT}`;
+    wrapText($("address").value, rx, 464, maxRight, 27, 2);
+
+    // gradient footer
+    ctx.fillStyle = gradient(0, 0, W, 0, c2, c1);
+    ctx.fillRect(0, 520, W, 60);
+    drawBarcode($("idno").value, 40, 530, 40, "#ffffff");
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `600 19px ${FONT}`;
+    ctx.textAlign = "right";
+    ctx.fillText("Valid till " + ($("valid").value || "-"), W - 40, 557);
+    ctx.textAlign = "left";
+
+    ctx.restore();
+  }
+
+  document.querySelectorAll("input[type=text], input[type=date], input[type=color], textarea")
+    .forEach((el) => el.addEventListener("input", draw));
+
+  $("photo").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => { photoImg = img; draw(); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $("download").addEventListener("click", () => {
+    canvas.toBlob((blob) => {
+      const a = document.createElement("a");
+      const name = ($("name").value || "id-card").trim().replace(/\s+/g, "-").toLowerCase();
+      a.href = URL.createObjectURL(blob);
+      a.download = name + "-id-card.png";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  });
+
+  $("print").addEventListener("click", () => {
+    const w = window.open("");
+    w.document.write(`<img src="${canvas.toDataURL("image/png")}" style="width:8.56cm" onload="print();close()">`);
+  });
+
+  draw();
+  if (document.fonts) {
+    Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(`${w} 20px Poppins`)))
+      .then(draw)
+      .catch(() => {});
+  }
+</script>
+</body>
+</html>
