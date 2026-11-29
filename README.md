@@ -1,2 +1,2 @@
 # ID-CARD-GENERATOR
-A simple ID Card Generator using HTML, CSS and JavaScript. Users can enter their personal details and generate a digital ID card instantly.
+A Responsive ID Card Generator built using HTML, CSS and JavaScript. Users can customize student details, upload a photo, change card colours, preview the ID card, download it as PNG and print it.
